@@ -1,0 +1,12 @@
+{
+  "system/bin/ThermalCameraService": "8aa7dfba7d5a99a4d744a2430327e33527e855030284e77cc942cbd12ab837a1",
+  "system/lib64/libthermalcamera_client.so": "23d0f20678c6701302f90450ed51af704a841123a6349e2bebbd97361a25b286",
+  "system/etc/lepton/CameraFiles.zip": "85904ea056d900e172706e8406aba0c0cbbea1c14d66a5dd841a7103fa277f7c",
+  "system/app/MyFLIR/MyFLIR.apk": "3a9633d2a466b53f33ef1a157b67498334de1621e48efd677cb9711633f4347b",
+  "system/app/MyFLIR/lib/arm64/libenc.so": "767ac7d92084fbefc9d9c6cde0bbb482bd56a1cfa9b67d3b95843b66402d37d0",
+  "system/app/MyFLIR/lib/arm64/liblepton_sdk.so": "1d4a5c51be0038cfaba91d56b9726a589fa3d19935df0e6f617fe4e9c1b47d37",
+  "system/app/MyFLIR/lib/arm64/libsystemimage.so": "e263dfb9d9431d2ecb068814f511f9fc74e3559d1abf5a900a2d17dc9556246e",
+  "system/app/MyFLIR/lib/arm64/libyuv.so": "8e46258904c28b53205ea3d0d0886c244b127dc41857cc1fba4253a283774c84",
+  "system/framework/services.jar": "de54c60f46fb10d246b2e350da8bb7c848330463c96fb130ffbf9190c96d82b5",
+  "system/framework/framework.jar": "38397192d0765501c6fb01a73b6aa1a322501006b8ec80e53a47713cf41a1127"
+}

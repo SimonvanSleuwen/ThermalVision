@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="nl.simon.warmte" android:versionCode="7" android:versionName="2.3">
+<uses-sdk android:minSdkVersion="29" android:targetSdkVersion="29"/>
+<uses-permission android:name="android.permission.CAMERA"/>
+<application android:icon="@drawable/heat" android:label="Warmtebeeld" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+<activity android:name=".Warmte" android:screenOrientation="portrait" android:exported="true">
+<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+</activity></application></manifest>
+
+
+
+
+
+

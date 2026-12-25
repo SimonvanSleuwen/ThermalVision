@@ -1,0 +1,6 @@
+id=bl8800pro_flir
+name=Blackview BL8800 Pro Warmtebeeld
+version=0.6
+versionCode=6
+author=Simon & Codex
+description=ThermalVision and Lepton service for TF929 EEA V04 vendor on Android 16

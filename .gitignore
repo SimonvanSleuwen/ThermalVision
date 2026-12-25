@@ -1,0 +1,17 @@
+*.class
+*.dex
+*.jar
+*.zip
+*.img
+*.apk
+!Warmtebeeld-2.3.apk
+*.idsig
+*.pass
+*.p12
+*.jks
+*.keystore
+*.pem
+*.key
+stock/
+local.properties
+__pycache__/
