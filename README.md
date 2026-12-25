@@ -1,10 +1,14 @@
 # ThermalVision
 
-**A thermal camera viewer for the Blackview BL8800 Pro on Android 16.** The app appears as **Warmtebeeld** on the phone. Version 2.3 adds continuous registration of the thermal and visible cameras.
+**A thermal camera viewer for the Blackview BL8800 Pro on Android 16.** The app appears as **Warmtebeeld** on the phone. Version 2.5 adds a bottom shutter button, the system shutter sound and camera key support.
 
-[Download the signed 2.3 APK](Warmtebeeld-2.3.apk) · [Device setup and module build](DEVICE.md) · [Checksums](SHA256SUMS.txt)
+[Download the signed 2.5 APK](Warmtebeeld-2.5.apk) · [Device setup and module build](DEVICE.md) · [Checksums](SHA256SUMS.txt)
 
 > **Device-specific development build.** The APK requires the separate `bv.lepton.live` service. Installing the APK alone on a stock phone will not enable thermal imaging. This repository includes a local module builder. You must provide the matching vendor files. No signing key, ROM, boot image or factory calibration dump is included.
+
+## Taking photos
+
+Tap the round shutter at the bottom or press the side camera key (Android KEYCODE_CAMERA) to save the live or paused view to **Pictures/Warmtebeeld**. Each PNG uses the current palette, rotation and view mode, without controls or a crosshair. The 960 × 1280 or 1280 × 960 output is a rendered image. It contains no radiometric data. The thermal sensor still provides 80 × 60 samples.
 
 ## What changed
 

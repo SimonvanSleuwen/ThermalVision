@@ -238,8 +238,18 @@ public class Warmte extends Activity {
  final ExecutorService worker=Executors.newSingleThreadExecutor();
  volatile int session;
  final Binder token=new Binder();
+ final android.media.MediaActionSound shutter=new android.media.MediaActionSound();
+ @Override public boolean dispatchKeyEvent(KeyEvent e){
+  if(e.getKeyCode()==KeyEvent.KEYCODE_CAMERA && v!=null){
+   if(e.getAction()==KeyEvent.ACTION_DOWN && e.getRepeatCount()==0 && hasWindowFocus() && !v.adjust)
+    v.takePhoto();
+   return true;
+  }
+  return super.dispatchKeyEvent(e);
+ }
  public void onCreate(Bundle b){
   super.onCreate(b);
+  shutter.load(android.media.MediaActionSound.SHUTTER_CLICK);
   getWindow().setStatusBarColor(0xff0c1018);
   getWindow().setNavigationBarColor(0xff0c1018);
   getWindow().addFlags(128);
@@ -247,7 +257,7 @@ public class Warmte extends Activity {
  }
  public void onResume(){super.onResume();start();}
  public void onPause(){session++;closeCam();super.onPause();}
- public void onDestroy(){v.tracker.shutdown();worker.shutdown();super.onDestroy();}
+ public void onDestroy(){shutter.release();v.tracker.shutdown();worker.shutdown();super.onDestroy();}
  public void onRequestPermissionsResult(int a,String[] b,int[] c){if(c.length>0&&c[0]==0)start();}
  void start(){
   if(checkSelfPermission("android.permission.CAMERA")!=0){
@@ -475,7 +485,62 @@ public class Warmte extends Activity {
    raw=a;followFrame();postInvalidateOnAnimation();
   }
   int lastPal=-1;
-  void render(Canvas c){
+  long flashUntil,savedUntil;
+  boolean saving;
+  void photoResult(boolean ok){
+   saving=false;
+   savedUntil=ok?SystemClock.uptimeMillis()+1450:0;
+   invalidate();postInvalidateDelayed(1460);
+   if(!ok&&!isDestroyed())android.widget.Toast.makeText(Warmte.this,
+    "Foto opslaan mislukt",android.widget.Toast.LENGTH_SHORT).show();
+  }
+  void takePhoto(){
+   if(raw==null||saving)return;
+   saving=true;flashUntil=SystemClock.uptimeMillis()+180;invalidate();postInvalidateDelayed(190);
+   try{shutter.play(android.media.MediaActionSound.SHUTTER_CLICK);}
+   catch(RuntimeException e){android.util.Log.w("Warmtebeeld","Shutter sound",e);}
+   try{
+    // Render the same shader without any UI, independent of screen dimensions.
+    int w=turn%2==0?1280:960,h=turn%2==0?960:1280;
+    Picture pic=new Picture();
+    Canvas out=pic.beginRecording(w,h);
+    out.translate(w/2f,h/2f);out.rotate(90*turn);out.scale(16,16);out.translate(-40,-30);
+    prepareShader();
+    Paint photo=new Paint();photo.setShader(shader);
+    out.drawRect(0,0,80,60,photo);pic.endRecording();
+    Bitmap image=Bitmap.createBitmap(pic,w,h,Bitmap.Config.ARGB_8888);
+    long taken=System.currentTimeMillis();
+    new Thread(()->storePhoto(image,taken),"Warmtebeeld-photo").start();
+   }catch(RuntimeException ex){android.util.Log.e("Warmtebeeld","Render",ex);photoResult(false);}
+  }
+  void storePhoto(Bitmap image,long taken){
+   android.content.ContentResolver resolver=getContentResolver();
+   android.net.Uri uri=null;
+   boolean stored=false;
+   try{
+    String stamp=new java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.ROOT).format(new Date(taken));
+    android.content.ContentValues meta=new android.content.ContentValues();
+    meta.put("_display_name","Warmtebeeld_"+stamp+".png");
+    meta.put("mime_type","image/png");
+    meta.put("relative_path",Environment.DIRECTORY_PICTURES+"/Warmtebeeld");
+    meta.put("datetaken",taken);meta.put("is_pending",1);
+    uri=resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,meta);
+    if(uri==null)throw new java.io.IOException("MediaStore insert");
+    try(java.io.OutputStream stream=resolver.openOutputStream(uri)){
+     if(stream==null||!image.compress(Bitmap.CompressFormat.PNG,100,stream))throw new java.io.IOException("PNG");
+    }
+    meta.clear();meta.put("is_pending",0);
+    if(resolver.update(uri,meta,null,null)!=1)throw new java.io.IOException("Publish");
+    stored=true;
+   }catch(Exception ex){android.util.Log.e("Warmtebeeld","Save",ex);}
+   finally{
+    image.recycle();
+    if(!stored&&uri!=null)try{resolver.delete(uri,null,null);}catch(Exception ex){android.util.Log.w("Warmtebeeld","Cleanup",ex);}
+    final boolean ok=stored;runOnUiThread(()->photoResult(ok));
+   }
+  }
+
+  void prepareShader(){
    if(lastPal!=pal){
     int[] ramp=ramps[pal],line=new int[256];
     for(int i=0;i<256;i++){
@@ -502,6 +567,9 @@ public class Warmte extends Activity {
    shader.setFloatUniform("strength",adjust?.5f:mix);
    shader.setFloatUniform("shift",active()?liveX:dx,active()?liveY:dy);shader.setFloatUniform("zoom",active()?liveZ:z);
    shader.setFloatUniform("rot",(float)Math.cos(angle*Math.PI/2),(float)Math.sin(angle*Math.PI/2));
+  }
+  void render(Canvas c){
+   prepareShader();
    c.save();c.concat(map);p.setColor(white);p.setShader(shader);c.drawRect(0,0,80,60,p);p.setShader(null);c.restore();
   }
   String state="";
@@ -550,7 +618,7 @@ public class Warmte extends Activity {
   }
   protected void onDraw(Canvas c){
    s=Math.min(getWidth()/360f,getHeight()/640f);h=getHeight()/s;
-   top=55;bottom=h-322;
+   top=55;bottom=h-360;
    zoom=Math.min(360f/(turn%2==0?80:60),(bottom-top)/(turn%2==0?60:80));
    map.setTranslate(-40,-30);map.postScale(zoom,zoom);map.postRotate(90*turn);
    map.postTranslate(180,(top+bottom)/2);map.invert(back);
@@ -558,7 +626,7 @@ public class Warmte extends Activity {
    for(int i=0;i<3;i++)box(c,14+i*6,24-i*5,4,12+i*5,2,ramps[0][i+2]);
    label(c,adjust?"Uitlijning":"Warmtebeeld",39,35,18,white,false);
    boolean missing=needCam()&&lastRGB==0;
-   label(c,pause?"Pauze":raw==null?state:missing?"Alleen IR":"Live",215,34,12,raw!=null&&!pause&&!missing?0xff60e3bb:accent,true);
+   label(c,saving?"Opslaan...":SystemClock.uptimeMillis()<savedUntil?"Opgeslagen":pause?"Pauze":raw==null?state:missing?"Alleen IR":"Live",205,34,12,raw!=null&&!pause&&!missing?0xff60e3bb:accent,true);
    pill(c,adjust?"Klaar":"Uitlijnen",263,10,85,36,adjust);
    if(raw!=null){
     render(c);
@@ -596,14 +664,22 @@ public class Warmte extends Activity {
    }
    String[] btn={pause?"Hervat":"Pauze","\u21bb 90\u00b0","\u21bb 180\u00b0",lock?"Schaal los":"Zet vast"};
    for(int i=0;i<4;i++)pill(c,btn[i],12+i*85,230,80,42,i==0&&pause||i==3&&lock);
-   pill(c,sr?"SR aan":"SR uit",12,280,80,36,sr);
-   String status=mode>2?"SR in Warmte, Contour en Fusion":!sr?"Bicubisch":detail!=null?"160 x 120  /  "+count+" beelden":pause?"Geen combinatie":"Auto  /  wacht op beweging";
+   boolean pressed=saving||SystemClock.uptimeMillis()<flashUntil;
+   int ring=raw==null?muted:pressed?0xff60e3bb:accent;
+   p.setColor(ring);c.drawCircle(180,316,32,p);
+   p.setColor(bg);c.drawCircle(180,316,29,p);
+   p.setColor(ring);c.drawCircle(180,316,pressed?19:25,p);
+   box(c,168,309,24,17,4,bg);box(c,175,306,10,5,2,bg);
+   p.setColor(ring);c.drawCircle(180,317,6,p);
+   p.setColor(bg);c.drawCircle(180,317,3.5f,p);
+   pill(c,sr?"SR aan":"SR uit",12,286,112,39,sr);
+   String status=mode>2?"Alleen thermisch":!sr?"Bicubisch":detail!=null?count+" beelden":pause?"Pauze":"Wacht op beweging";
+   label(c,status,68,343,10,muted,true);
    if(mode==1||mode==2){
-    pill(c,follow?"Volgen aan":"Volgen uit",250,280,98,36,follow);
+    pill(c,follow?"Volgen aan":"Volgen uit",236,286,112,39,follow);
     String a1=missing?"Alleen warmte":(active()?(pause?"Pauze":tracking)+" "+Math.round(liveZ*100)+"%":"Profiel "+Math.round(z*100)+"%");
-    label(c,a1,171,294,11,white,true);
-    label(c,!sr?"Bicubisch":detail!=null?"SR  /  "+count+" beelden":"SR  /  wachten",171,309,10,muted,true);
-   }else label(c,missing?"Alleen warmtebeeld":status,218,302,12,muted,true);
+    label(c,a1,292,343,10,muted,true);
+   }else label(c,missing?"Alleen warmte":modes[mode],292,320,12,muted,true);
   }
   int blend(int a,int b,float f){
    return Color.rgb((int)(Color.red(a)*(1-f)+Color.red(b)*f),(int)(Color.green(a)*(1-f)+Color.green(b)*f),(int)(Color.blue(a)*(1-f)+Color.blue(b)*f));
@@ -616,7 +692,8 @@ public class Warmte extends Activity {
    boolean down=e.getAction()==0;
    if(down){
     drag=-1;message="";prevX=u;prevY=v;
-    if(v<top&&u>253&&raw!=null){
+    if(!adjust&&t>=278&&t<=356&&u>=140&&u<=220){takePhoto();return true;}
+    if(v<top&&u>=259&&raw!=null){
      undo=false;adjust=!adjust;resetFit();if(adjust&&lastRGB==0)pause=false;updateCam();
     }else if(v>=top&&t<0){
      if(raw!=null)drag=0;
@@ -640,8 +717,8 @@ public class Warmte extends Activity {
      resetFit();if(needCam()&&lastRGB==0)pause=false;updateCam();
     }else if(t>=123&&t<165&&(mode==1||mode==2))drag=4;
     else if(t>=165&&t<221)pal=(int)clamp((u-10)/68,0,4);
-    else if(t>=278&&u>=245&&(mode==1||mode==2)){follow=!follow;resetFit();}
-    else if(t>=278&&u<99)sr=!sr;
+    else if(t>=278&&u>=230&&(mode==1||mode==2)){follow=!follow;resetFit();}
+    else if(t>=278&&u<130)sr=!sr;
     else if(t>=224&&t<278&&raw!=null){
      if(u<94){pause=!pause;ticket++;confirm=0;nextFit=0;}
      else if(u<180)turn=(turn+1)%4;

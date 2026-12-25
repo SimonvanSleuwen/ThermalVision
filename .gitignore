@@ -5,6 +5,8 @@
 *.img
 *.apk
 !Warmtebeeld-2.3.apk
+!Warmtebeeld-2.4.apk
+!Warmtebeeld-2.5.apk
 *.idsig
 *.pass
 *.p12
